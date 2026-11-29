@@ -5,7 +5,6 @@ import {
     API,
     byId,
     makeElement,
-    getTaiwanToday,
     showMessage,
     hideMessage,
     setButtonLoading,
@@ -20,6 +19,10 @@ let ordersLoaded = false;
 
 let availableProducts = [];
 
+// 與「天氣訂貨建議 → 建立採購草稿」使用同一個後端日期政策。
+const DELIVERY_POLICY_API = "/api/purchase-order-batches/delivery-policy";
+let earliestOrderDeliveryDate = "";
+
 export function initOrders() {
     installOrderForm();
     byId("add-order-button").disabled = false;
@@ -28,11 +31,17 @@ export function initOrders() {
     byId("order-form-cancel").addEventListener("click", closeOrderForm);
     byId("order-add-item").addEventListener("click", () => appendItemRow());
     byId("order-form").addEventListener("submit", submitOrderForm);
-    // 使用者選擇日期後，立即檢查是否為過去日期。
+    // 改日期時重新向後端確認；真正儲存前還會再查一次。
     byId("order-expected-delivery-date")
-        .addEventListener("change", () => {
-        validateOrderDeliveryDate();
-    });
+        .addEventListener("change", async () => {
+            try {
+                await refreshOrderDeliveryPolicy();
+                validateOrderDeliveryDate();
+            }
+            catch (error) {
+                showMessage(error.message, "error");
+            }
+        });
 }
 
 export function enterOrdersPage() {
@@ -135,6 +144,9 @@ function installOrderForm() {
         formField("order-expected-delivery-date", "預計到貨日期", "date"),
         formField("order-remark", "備註", "textarea")
     );
+    const policyHint = makeElement("small", "正在取得台灣時間的最早到貨日期...", "order-delivery-policy-hint");
+    policyHint.id = "order-delivery-policy-hint";
+    form.querySelector("#order-expected-delivery-date").parentElement.appendChild(policyHint);
 
     const itemToolbar = makeElement("div", null, "panel-toolbar");
     itemToolbar.appendChild(makeElement("h5", "採購商品明細"));
@@ -166,10 +178,6 @@ function formField(id, labelText, type) {
     input.id = id;
     if (type !== "select" && type !== "textarea")
         input.type = type;
-    // 採購單預計到貨日期不可早於台灣今天。
-    if (id === "order-expected-delivery-date") {
-        input.min = getTaiwanToday();
-    }
     if (id === "order-supplier-id")
         input.required = true;
     if (id === "order-remark")
@@ -179,47 +187,44 @@ function formField(id, labelText, type) {
 }
 
 /**
- * 驗證採購單預計到貨日期。
- *
- * 規則：
- * 1. 日期可以留空。
- * 2. 可以選擇今天或未來。
- * 3. 不可選擇過去日期。
- *
- * @returns {boolean} 日期是否合法
+ * 以後端台灣時間為準，取得最新的最早到貨日。
+ * API 若失敗就停止儲存，不能以瀏覽器本地時鐘當作最後防線。
+ */
+async function refreshOrderDeliveryPolicy() {
+    const policy = await requestJson(DELIVERY_POLICY_API);
+    const earliest = policy?.earliestDeliveryDate;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(earliest ?? "")))
+        throw new Error("目前無法確認台灣時間的最早到貨日，請稍後重試");
+    earliestOrderDeliveryDate = earliest;
+    byId("order-expected-delivery-date").min = earliest;
+    byId("order-delivery-policy-hint").textContent =
+        `台灣時間 12:00 前最快隔天到貨；12:00（含）後最快後天。最早可選 ${earliest}。`;
+    return earliest;
+}
+
+/**
+ * 日期依原本單張採購單 API 設計允許留空；有填就不得早於最早到貨日。
+ * 前端僅做 UX 提示，POST/PUT 的 Service 會再次檢查。
  */
 function validateOrderDeliveryDate() {
     const input = byId("order-expected-delivery-date");
-
-    // 使用台灣日期，避免 UTC 時差造成判斷錯誤。
-    const today = getTaiwanToday();
-
-    // 每次驗證時同步更新最小日期。
-    input.min = today;
-
-    // 未填日期，允許通過。
-    if (!input.value) {
-        return true;
-    }
-
-    // 使用 YYYY-MM-DD 格式進行日期比較。
-    if (input.value < today) {
-        // 清除不合法的過去日期。
-        input.value = "";
-
-        showMessage("預計到貨日期不可早於今天，請重新選擇", "error");
-
+    if (!earliestOrderDeliveryDate) {
+        showMessage("尚未取得台灣時間的到貨日期規則，無法儲存", "error");
         return false;
     }
-
+    if (input.value && input.value < earliestOrderDeliveryDate) {
+        showMessage(`預計到貨日期不可早於 ${earliestOrderDeliveryDate}，請重新選擇`, "error");
+        return false;
+    }
     return true;
 }
 
 async function openOrderForm(order = null) {
     try {
-        const [suppliers, products] = await Promise.all([
+        const [suppliers, products, policy] = await Promise.all([
             requestJson(API.suppliers),
-            requestJson(API.products)
+            requestJson(API.products),
+            requestJson(DELIVERY_POLICY_API)
         ]);
         if (!Array.isArray(suppliers) || !Array.isArray(products)) {
             throw new Error("供應商或商品清單格式不正確");
@@ -234,25 +239,23 @@ async function openOrderForm(order = null) {
         suppliers.forEach(supplier => supplierSelect.appendChild(createOption(supplier.id, supplier.name)));
         supplierSelect.value = order?.supplierId ?? "";
 
-        // =====================================================
-        // 預計到貨日期限制
-        // =====================================================
-        // 取得預計到貨日期欄位。
+        // 依後端同一個 12:00 截單政策設定日期選擇器。
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(String(policy?.earliestDeliveryDate ?? "")))
+            throw new Error("無法取得最早預計到貨日，請稍後重試");
+        earliestOrderDeliveryDate = policy.earliestDeliveryDate;
         const deliveryDateInput = byId("order-expected-delivery-date");
+        deliveryDateInput.min = earliestOrderDeliveryDate;
+        byId("order-delivery-policy-hint").textContent =
+            `台灣時間 12:00 前最快隔天到貨；12:00（含）後最快後天。最早可選 ${earliestOrderDeliveryDate}。`;
 
-        // 每次開啟表單時，重新取得台灣今天日期。
-        // 限制日期不可早於今天。
-        deliveryDateInput.min = getTaiwanToday();
-
-        // 編輯時保留原本日期，新增時保持空白。
-        deliveryDateInput.value =
-            order?.expectedDeliveryDate ?? "";
-
-        // 暫時顯示診斷資訊，確認日期限制已套用。
-        console.log("【採購單】預計到貨日限制：", {
-            min: deliveryDateInput.min,
-            value: deliveryDateInput.value
-        });
+        // 新單預選最早可到貨日；編輯舊草稿時保留合法日期。
+        // 過期的舊日期需重新選擇，不會自動改寫資料庫中的歷史紀錄。
+        const originalDate = order?.expectedDeliveryDate ?? "";
+        deliveryDateInput.value = order
+            ? (originalDate && originalDate < earliestOrderDeliveryDate ? "" : originalDate)
+            : earliestOrderDeliveryDate;
+        if (originalDate && originalDate < earliestOrderDeliveryDate)
+            showMessage(`原草稿預計到貨日 ${originalDate} 已不符合規則，請重新選擇 ${earliestOrderDeliveryDate} 或之後的日期`, "error");
         byId("order-remark").value = order?.remark ?? "";
 
         const items = byId("order-items");
@@ -302,11 +305,17 @@ function closeOrderForm() {
 
 async function submitOrderForm(event) {
     event.preventDefault();
-    // 儲存前再次確認日期是否合法。
-    // 不合法時直接停止，不呼叫 PurchaseOrder API。
-    if (!validateOrderDeliveryDate()) {
+    // 使用者可能在 11:59 開表單、12:00 後才按儲存。
+    // 先取得最新後端政策，再驗證日期；若查詢失敗就不提交。
+    try {
+        await refreshOrderDeliveryPolicy();
+    }
+    catch (error) {
+        showMessage(error.message, "error");
         return;
     }
+    if (!validateOrderDeliveryDate())
+        return;
     const id = byId("order-id").value;
     const supplierId = Number(byId("order-supplier-id").value);
     const rows = [...document.querySelectorAll("#order-items .order-item-row")];
@@ -326,20 +335,8 @@ async function submitOrderForm(event) {
         return;
     }
 
-    // =====================================================
-    // 儲存採購單前，再次驗證預計到貨日期
-    // =====================================================
-    // 取得使用者填寫的預計到貨日期。
+    // 到貨日期已依最新後端政策驗證，空值依原 API 規格保留。
     const deliveryDate = byId("order-expected-delivery-date").value;
-
-    // 預計到貨日可以不填寫。
-    // 若有填寫，則不可早於台灣今天。
-    if (deliveryDate && deliveryDate < getTaiwanToday()) {
-        showMessage("預計到貨日期不可早於今天", "error");
-
-        // 日期不符合規則時，停止送出 API。
-        return;
-    }
 
     // =====================================================
     // 建立採購單 Request

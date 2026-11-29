@@ -1401,14 +1401,102 @@
             <div class="guidance-dialog-header">
                 <div>
                     <h2 id="recommendation-formula-title">天氣訂貨建議怎麼算？</h2>
-                    <p>先看本次實際倍率，再了解每天的天氣調整與訂貨公式。</p>
+                    <p>不用看懂數學公式，也能知道天氣怎麼影響建議訂貨量。</p>
                 </div>
                 <button type="button" id="recommendation-formula-close" class="guidance-dialog-close"
                         aria-label="關閉公式說明">×</button>
             </div>
             <div class="guidance-dialog-content">
+                <div class="guidance-explain-steps" aria-label="訂貨計算的三個步驟">
+                    <div><span>1</span><strong>看每天的天氣</strong><small>熱、濕、雨，各自加減需求</small></div>
+                    <div><span>2</span><strong>算出期間倍率</strong><small>每天的倍率取平均</small></div>
+                    <div><span>3</span><strong>扣掉已有的貨</strong><small>得到還要補多少件</small></div>
+                </div>
+
+                <section aria-labelledby="factor-rule-heading">
+                    <h3 id="factor-rule-heading">① 天氣符合什麼條件，會增加或減少需求？</h3>
+                    <p>先假設需求是 <strong>100%</strong>。每天依天氣調整：<strong>+5% 就是多估 5%，−5% 就是少估 5%</strong>，最後把調整相加。</p>
+                    <div class="guidance-rule-panels">
+                        <div class="guidance-rule-panel">
+                            <h4>🌡️ 最高氣溫：越熱，估計越多人買冷飲</h4>
+                            <ul>
+                                <li><span>低於 25°C</span><strong>不增加（+0%）</strong></li>
+                                <li><span>25°C～29°C</span><strong>+5%</strong></li>
+                                <li><span>30°C～31°C</span><strong>+10%</strong></li>
+                                <li><span>32°C～33°C</span><strong>+15%</strong></li>
+                                <li><span>34°C 以上</span><strong>+20%</strong></li>
+                            </ul>
+                        </div>
+                        <div class="guidance-rule-panel">
+                            <h4>💧 高溫加高濕：額外增加</h4>
+                            <ul>
+                                <li><span>最高溫至少 30°C，<strong>而且</strong>平均濕度至少 60%</span><strong>再 +5%</strong></li>
+                                <li><span>只達到其中一個條件</span><strong>不增加</strong></li>
+                            </ul>
+                        </div>
+                        <div class="guidance-rule-panel">
+                            <h4>☔ 下雨機率高：減少需求</h4>
+                            <ul>
+                                <li><span>當日最高降雨機率至少 60%</span><strong>−5%</strong></li>
+                                <li><span>低於 60%</span><strong>不減少</strong></li>
+                            </ul>
+                        </div>
+                    </div>
+                    <p class="guidance-soft-note">提醒：缺少某項天氣資料時，那一項暫時不加不減，不代表真的沒有下雨。每天各算一次，再把查詢期間的每天倍率取平均，四捨五入到小數第二位。</p>
+                </section>
+
+                <section aria-labelledby="factor-simulator-heading">
+                    <h3 id="factor-simulator-heading">② 自己動手試算：天氣改變，該訂幾件？</h3>
+                    <p>下方是<strong>教學用假設數字</strong>，可以直接修改；它不會改變實際商品的建議量。</p>
+                    <div class="guidance-simulator">
+                        <h4>先調整一天的天氣</h4>
+                        <div class="guidance-simulator-inputs">
+                            <label>最高溫（°C）<input id="guidance-demo-temp" type="number" min="-20" max="55" step="1" value="34" inputmode="numeric"></label>
+                            <label>平均濕度（%）<input id="guidance-demo-humidity" type="number" min="0" max="100" step="1" value="70" inputmode="numeric"></label>
+                            <label>降雨機率（%）<input id="guidance-demo-rain" type="number" min="0" max="100" step="1" value="20" inputmode="numeric"></label>
+                        </div>
+                        <p class="guidance-simulator-note">留空代表這項天氣資料不足，該項不加不減。</p>
+                        <div class="guidance-factor-demo" aria-live="polite" aria-atomic="true">
+                            <div class="guidance-demo-badges">
+                                <span id="guidance-demo-temp-adjust">氣溫 +20%</span>
+                                <span id="guidance-demo-humidity-adjust">濕度 +5%</span>
+                                <span id="guidance-demo-rain-adjust">降雨 +0%</span>
+                            </div>
+                            <p id="guidance-demo-weather-equation" class="guidance-demo-weather-equation">100% + 20% + 5% + 0% = 125%</p>
+                            <strong id="guidance-demo-factor" class="guidance-demo-factor">今日假設倍率 1.25 倍</strong>
+                            <p id="guidance-demo-condition" class="guidance-simulator-note"></p>
+                        </div>
+                        <h4>再帶入商品的庫存與銷量</h4>
+                        <div class="guidance-simulator-inputs guidance-simulator-stock">
+                            <label>歷史淨銷量（件）<input id="guidance-demo-sales" type="number" min="0" max="1000000" step="1" value="80" inputmode="numeric"></label>
+                            <label>安全庫存（件）<input id="guidance-demo-safety" type="number" min="0" max="1000000" step="1" value="20" inputmode="numeric"></label>
+                            <label>目前庫存（件）<input id="guidance-demo-current" type="number" min="0" max="1000000" step="1" value="35" inputmode="numeric"></label>
+                            <label>未到貨（件）<input id="guidance-demo-outstanding" type="number" min="0" max="1000000" step="1" value="10" inputmode="numeric"></label>
+                        </div>
+                        <p id="guidance-demo-input-error" class="guidance-demo-error" role="alert" hidden></p>
+                        <div class="guidance-order-bars" aria-label="一般建議與套用天氣後建議量比較" aria-live="polite">
+                            <div class="guidance-order-bar-row">
+                                <div><strong>一般建議</strong><span id="guidance-demo-normal-quantity">55 件</span></div>
+                                <div class="guidance-order-track"><span id="guidance-demo-normal-bar" class="guidance-order-fill guidance-order-normal"></span></div>
+                            </div>
+                            <div class="guidance-order-bar-row">
+                                <div><strong>套用天氣</strong><span id="guidance-demo-weather-quantity">75 件</span></div>
+                                <div class="guidance-order-track"><span id="guidance-demo-weather-bar" class="guidance-order-fill guidance-order-weather"></span></div>
+                            </div>
+                        </div>
+                        <p id="guidance-demo-result" class="guidance-demo-result">套用天氣後，建議多訂 20 件。</p>
+                        <div class="guidance-demo-math" aria-live="polite">
+                            <p id="guidance-demo-demand-math"></p>
+                            <p id="guidance-demo-normal-math"></p>
+                            <p id="guidance-demo-weather-math"></p>
+                        </div>
+                        <p class="guidance-simulator-note">看法：先用歷史銷量估計需求，加入要保留的安全庫存，再扣除目前庫存及尚未到貨的數量。算出負數就當作 0 件；需求出現小數則無條件進位。</p>
+                        <button type="button" id="guidance-demo-reset" class="guidance-demo-reset">還原範例數字</button>
+                    </div>
+                </section>
+
                 <section aria-labelledby="factor-live-heading">
-                    <h3 id="factor-live-heading">① 本次實際天氣倍率</h3>
+                    <h3 id="factor-live-heading">③ 本次查詢的實際天氣倍率</h3>
                     <div class="guidance-factor-hero">
                         <div>
                             <span class="guidance-factor-eyebrow">目前已產生訂貨建議的期間</span>
@@ -1425,7 +1513,7 @@
                     </p>
 
                     <details id="guidance-factor-details" class="guidance-factor-details" hidden>
-                        <summary>查看每日天氣係數如何加總</summary>
+                        <summary>進階查看：逐日天氣與平均倍率的計算</summary>
                         <div class="guidance-factor-table-wrap" tabindex="0" role="region" aria-label="每日天氣係數明細，可左右捲動">
                             <table class="guidance-factor-table">
                                 <caption>每日係數 = 1.00 ＋ 氣溫調整 ＋ 濕度調整 ＋ 降雨調整</caption>
@@ -1452,46 +1540,12 @@
                         <p id="guidance-factor-missing" class="guidance-factor-note" hidden></p>
                     </details>
                     <p class="guidance-factor-footnote">
-                        本倍率是系統以冷飲需求情境設定的商業假設，並非中央氣象署公布的訂貨倍率。
-                        只有商品勾選「套用天氣」時，才使用這個倍率調整歷史淨銷量。
+                        這是系統為冷飲情境設定的估算規則，並不是氣象署提供的需求預測。
+                        只有在商品勾選「套用天氣」時，才會影響建議訂貨量。
                     </p>
                 </section>
 
-                <section aria-labelledby="factor-rule-heading">
-                    <h3 id="factor-rule-heading">② 天氣係數調整規則</h3>
-                    <p>每天從 1.00 倍出發，各項調整是<strong>相加</strong>，不是相乘；最後將每天的倍率取算術平均。</p>
-                    <div class="guidance-factor-rules">
-                        <div><strong>最高氣溫</strong><span>低於 25°C：+0.00；25～29°C：+0.05；30～31°C：+0.10；32～33°C：+0.15；34°C 以上：+0.20</span></div>
-                        <div><strong>高溫且高濕</strong><span>當日最高溫 ≥ 30°C 且平均相對濕度 ≥ 60%：額外 +0.05</span></div>
-                        <div><strong>高降雨機率</strong><span>當日最高有效降雨機率 ≥ 60%：−0.05</span></div>
-                        <div><strong>資料不足</strong><span>缺少某項指標時該項調整為 0；缺值不表示氣象數值等於 0</span></div>
-                    </div>
-                </section>
-
-                <section aria-labelledby="factor-order-heading">
-                    <h3 id="factor-order-heading">③ 訂貨建議如何套用？</h3>
-                    <p>不勾選套用天氣時：</p>
-                    <div class="guidance-formula">max(0, 歷史淨銷量 ＋ 安全庫存 − 目前庫存 − 未到貨量)</div>
-                    <p>勾選套用天氣時：</p>
-                    <div class="guidance-formula">max(0, ceil(歷史淨銷量 × 本次天氣倍率) ＋ 安全庫存 − 目前庫存 − 未到貨量)</div>
-                    <p><strong>ceil</strong>：小數無條件進位；<strong>max(0, …)</strong>：不會建議負數訂貨。
-                        倍率先依每日平均四捨五入到小數第二位，再用於商品的建議量計算。</p>
-
-                    <details class="guidance-factor-example">
-                        <summary>展開固定教學範例（不是本次實際資料）</summary>
-                        <div class="guidance-example-grid">
-                            <span>歷史淨銷量 <strong>80 件</strong></span>
-                            <span>安全庫存 <strong>20 件</strong></span>
-                            <span>目前庫存 <strong>35 件</strong></span>
-                            <span>未到貨量 <strong>10 件</strong></span>
-                            <span>假設天氣倍率 <strong>1.25 倍</strong></span>
-                        </div>
-                        <p>一般建議：max(0, 80 + 20 − 35 − 10) = <strong>55 件</strong></p>
-                        <p>套用天氣：max(0, ceil(80 × 1.25) + 20 − 35 − 10) = <strong>75 件</strong></p>
-                    </details>
-                    <p class="guidance-tip">歷史比較依據可切換「上週同期」與「上月同期（相同天數）」，計算以已扣除退貨的淨銷量為準。
-                        供應商價格會在建立採購草稿時另外計算；本視窗只解釋需求與訂貨數量。</p>
-                </section>
+                <p class="guidance-tip">「上週同期」或「上月同期」決定歷史淨銷量的比較來源（會扣掉退貨）。本次實際倍率取自後端計算；上面可操作的範例不會更動商品資料、訂貨結果或採購單。</p>
             </div>
         </dialog>
 

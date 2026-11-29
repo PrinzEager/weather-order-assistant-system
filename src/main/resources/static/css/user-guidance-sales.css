@@ -586,3 +586,142 @@
         padding: 13px;
     }
 }
+
+/* =========================================================
+   白話版天氣係數說明與互動試算：僅限天氣說明 dialog。
+   ========================================================= */
+.guidance-explain-steps {
+    display: grid;
+    grid-template-columns: repeat(3,minmax(0,1fr));
+    gap: 10px;
+    margin-bottom: 20px;
+}
+.guidance-explain-steps > div {
+    display: grid;
+    align-content: start;
+    gap: 4px;
+    padding: 13px;
+    background: #f9f0e5;
+    border: 1px solid #e8d4bd;
+    border-radius: 12px;
+}
+.guidance-explain-steps span {
+    width: 25px;
+    height: 25px;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    background: #a86232;
+    color: white;
+    font-weight: 700;
+    line-height: 1;
+}
+.guidance-explain-steps strong { color: #694429; font-size: 14px; }
+.guidance-explain-steps small { color: #826954; font-size: 12px; }
+.guidance-rule-panels { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.guidance-rule-panel:first-child { grid-row: span 2; }
+.guidance-rule-panel {
+    padding: 14px;
+    background: #fffdfa;
+    border: 1px solid #e8d7c4;
+    border-radius: 12px;
+}
+.guidance-rule-panel h4 { margin: 0 0 9px; color: #71472a; font-size: 14px; }
+.guidance-rule-panel ul { list-style: none; padding: 0; margin: 0; }
+.guidance-rule-panel li {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 10px;
+    padding: 6px 0;
+    border-bottom: 1px dashed #ebdfd1;
+    font-size: 13px;
+}
+.guidance-rule-panel li:last-child { border-bottom: none; }
+.guidance-rule-panel li > span { min-width: 0; }
+.guidance-rule-panel li > strong { flex-shrink: 0; color: #ad6030; }
+.guidance-soft-note,.guidance-simulator-note {
+    font-size: 12px;
+    color: #765e4a;
+    margin: 8px 0 12px;
+}
+.guidance-simulator {
+    background: #fff9f0;
+    border: 1px solid #e5ceb4;
+    border-radius: 14px;
+    padding: 16px;
+}
+.guidance-simulator h4 { font-size: 14px; margin: 0 0 9px; color: #70492e; }
+.guidance-simulator-inputs {
+    display: grid;
+    grid-template-columns: repeat(3,minmax(0,1fr));
+    gap: 10px;
+}
+.guidance-simulator-stock { grid-template-columns: repeat(4,minmax(0,1fr)); margin-bottom: 12px; }
+.guidance-simulator-inputs label {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    font-size: 12px;
+    font-weight: 700;
+    color: #75543a;
+}
+.guidance-simulator-inputs input {
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+    border: 1px solid #dbc2a7;
+    background: #fff;
+    color: #493626;
+    border-radius: 9px;
+    font-size: 16px;
+    padding: 9px 10px;
+}
+.guidance-simulator-inputs input:focus-visible { outline: 2px solid #bc7441; outline-offset: 1px; }
+.guidance-factor-demo {
+    padding: 14px;
+    border: 1px solid #ebd4b7;
+    border-radius: 12px;
+    background: #fff;
+    margin: 12px 0 18px;
+}
+.guidance-demo-badges { display: flex; gap: 7px; flex-wrap: wrap; }
+.guidance-demo-badges span { padding: 2px 9px; border-radius: 16px; background: #f8eee0; color: #885632; font-size: 12px; font-weight: 700; }
+.guidance-demo-weather-equation { margin: 10px 0 3px; font-size: 15px; overflow-wrap: anywhere; font-weight: 700; }
+.guidance-demo-factor { display: block; font-size: 22px; color: #b45f2b; }
+.guidance-order-bars { display: grid; gap: 14px; margin-top: 17px; }
+.guidance-order-bar-row > div:first-child { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 5px; font-size: 14px; }
+.guidance-order-bar-row strong { color: #6b452d; }
+.guidance-order-bar-row span { font-variant-numeric: tabular-nums; }
+.guidance-order-track { width: 100%; height: 20px; overflow: hidden; border-radius: 7px; background: #f1e7db; }
+.guidance-order-fill { display: block; height: 100%; border-radius: 7px; transition: width .16s ease-out; }
+.guidance-order-normal { background: #b9a28b; }
+.guidance-order-weather { background: #d8894f; }
+.guidance-demo-result { margin: 14px 0; font-size: 17px; font-weight: 800; color: #975228; }
+.guidance-demo-math { border-radius: 10px; background: #fff; border: 1px solid #e8d7c4; padding: 10px 13px; font-size: 13px; }
+.guidance-demo-math p { margin: 3px 0; }
+.guidance-demo-error { padding: 7px 10px; color: #922d22; background: #fff0ed; border-radius: 7px; font-size: 13px; }
+.guidance-demo-error[hidden], .guidance-order-bars[hidden] { display: none!important; }
+.guidance-demo-reset {
+    background: #fff;
+    color: #8a542f;
+    border: 1px solid #dbbe9f;
+    border-radius: 9px;
+    padding: 8px 14px;
+    font-weight: 700;
+}
+.guidance-demo-reset:hover { background: #faebdb; }
+
+@media (max-width: 760px) {
+    .guidance-rule-panels { grid-template-columns: 1fr; }
+    .guidance-rule-panel:first-child { grid-row: auto; }
+    .guidance-simulator-stock { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
+@media (max-width: 520px) {
+    .guidance-explain-steps { grid-template-columns: 1fr; }
+    .guidance-simulator-inputs { grid-template-columns: repeat(2,minmax(0,1fr)); }
+    .guidance-simulator { padding: 12px; }
+    .guidance-factor-dialog .guidance-dialog-content { padding: 17px; }
+    .guidance-rule-panel li { flex-wrap: wrap; }
+}
+@media (prefers-reduced-motion: reduce) { .guidance-order-fill { transition: none; } }

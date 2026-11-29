@@ -29,13 +29,7 @@ function bindDialog(openId, dialogId, closeId) {
 function initHelpDialogs() {
     bindDialog("recommendation-formula-open", "recommendation-formula-dialog", "recommendation-formula-close");
     bindDialog("user-guide-open", "user-guide-dialog", "user-guide-close");
-}
-
-if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", initHelpDialogs, { once: true });
-}
-else {
-    initHelpDialogs();
+    initWeatherTrial();
 }
 
 function text(id, value) {
@@ -208,4 +202,140 @@ export function setWeatherFactorExplanation(response, emptyMessage = "尚未產�
         note.textContent = `資料提醒：${notices.join("；")}。遠期降雨機率未提供時，可能仍屬官方預報範圍的正常情況。`;
         note.hidden = false;
     }
+}
+
+
+// =========================================================
+// 教學用即時試算：這裡不寫回後端、不變動真正的訂貨建議。
+// 係數門檻與 WeatherFactorCalculator.java 對齊。
+// =========================================================
+const WEATHER_TRIAL_DEFAULTS = Object.freeze({
+    temp: 34, humidity: 70, rain: 20,
+    sales: 80, safety: 20, current: 35, outstanding: 10
+});
+
+/**
+ * 純計算函式：可用 Node 測試門檻及數量結果。
+ * 天氣欄位 null 表示缺值，只做中性調整；商品數量須為非負整數。
+ * 此函式只計算「某一天」的教學倍率，不冒充後端的期間平均倍率。
+ */
+export function calculateWeatherTrial({ temp, humidity, rain, sales, safety, current, outstanding }) {
+    const tempPercent = temp === null || temp < 25 ? 0
+        : temp < 30 ? 5 : temp < 32 ? 10 : temp < 34 ? 15 : 20;
+    const humidityPercent = temp !== null && temp >= 30 && humidity !== null && humidity >= 60 ? 5 : 0;
+    const rainPercent = rain !== null && rain >= 60 ? -5 : 0;
+    const factorHundredths = 100 + tempPercent + humidityPercent + rainPercent;
+    const expectedSales = Math.ceil(sales * factorHundredths / 100);
+    const normal = Math.max(0, sales + safety - current - outstanding);
+    const weather = Math.max(0, expectedSales + safety - current - outstanding);
+    return { tempPercent, humidityPercent, rainPercent, factorHundredths,
+        expectedSales, normal, weather, difference: weather - normal };
+}
+
+function readTrialInput(id, optional = false) {
+    const raw = document.getElementById(`guidance-demo-${id}`).value.trim();
+    if (optional && raw === "")
+        return null;
+    if (!/^-?\d+$/.test(raw))
+        throw new Error("請輸入完整的整數；天氣欄位可以留空代表無資料。");
+    const value = Number(raw);
+    const inRange = optional
+        ? (id === "temp" ? value >= -20 && value <= 55 : value >= 0 && value <= 100)
+        : value >= 0 && value <= 1000000;
+    if (!Number.isSafeInteger(value) || !inRange)
+        throw new Error(optional ? "氣溫限 -20～55°C，濕度與降雨機率限 0～100%。" : "商品數量請輸入 0～1,000,000 的整數。");
+    return value;
+}
+
+function renderWeatherTrial() {
+    const error = document.getElementById("guidance-demo-input-error");
+    const bars = document.querySelector(".guidance-order-bars");
+    if (!error || !bars)
+        return;
+
+    let input;
+    try {
+        input = {
+            temp: readTrialInput("temp", true),
+            humidity: readTrialInput("humidity", true),
+            rain: readTrialInput("rain", true),
+            sales: readTrialInput("sales"),
+            safety: readTrialInput("safety"),
+            current: readTrialInput("current"),
+            outstanding: readTrialInput("outstanding")
+        };
+    }
+    catch (exception) {
+        error.textContent = exception.message;
+        error.hidden = false;
+        bars.hidden = true;
+        text("guidance-demo-factor", "請修正試算數字");
+        text("guidance-demo-weather-equation", "--");
+        text("guidance-demo-condition", "");
+        text("guidance-demo-result", "請修正數字，再查看試算結果。");
+        for (const id of ["guidance-demo-demand-math", "guidance-demo-normal-math", "guidance-demo-weather-math"])
+            text(id, "");
+        return;
+    }
+
+    error.hidden = true;
+    bars.hidden = false;
+    const result = calculateWeatherTrial(input);
+    const signed = value => value > 0 ? `+${value}%` : `${value}%`;
+    text("guidance-demo-temp-adjust", `氣溫 ${signed(result.tempPercent)}`);
+    text("guidance-demo-humidity-adjust", `濕度 ${signed(result.humidityPercent)}`);
+    text("guidance-demo-rain-adjust", `降雨 ${signed(result.rainPercent)}`);
+    text("guidance-demo-weather-equation",
+        `100% ${result.tempPercent >= 0 ? "+" : "−"} ${Math.abs(result.tempPercent)}% ` +
+        `${result.humidityPercent >= 0 ? "+" : "−"} ${Math.abs(result.humidityPercent)}% ` +
+        `${result.rainPercent >= 0 ? "+" : "−"} ${Math.abs(result.rainPercent)}% = ${result.factorHundredths}%`);
+    text("guidance-demo-factor", `今日假設倍率 ${(result.factorHundredths / 100).toFixed(2)} 倍`);
+
+    const tempSummary = input.temp === null ? "氣溫缺值" : `最高溫 ${input.temp}°C`;
+    const humiditySummary = input.humidity === null ? "濕度缺值" : `濕度 ${input.humidity}%`;
+    const rainSummary = input.rain === null ? "降雨缺值" : `降雨機率 ${input.rain}%`;
+    text("guidance-demo-condition", `${tempSummary}、${humiditySummary}、${rainSummary}；這是單日示範，真正的訂貨建議會取查詢期間每天倍率的平均。`);
+
+    text("guidance-demo-normal-quantity", `${result.normal.toLocaleString("zh-TW")} 件`);
+    text("guidance-demo-weather-quantity", `${result.weather.toLocaleString("zh-TW")} 件`);
+    const denominator = Math.max(1, result.normal, result.weather);
+    document.getElementById("guidance-demo-normal-bar").style.width = `${result.normal / denominator * 100}%`;
+    document.getElementById("guidance-demo-weather-bar").style.width = `${result.weather / denominator * 100}%`;
+
+    const difference = result.difference;
+    text("guidance-demo-result", difference === 0
+        ? "套用這個天氣範例後，建議訂貨量沒有改變。"
+        : difference > 0 ? `套用天氣後，建議多訂 ${difference.toLocaleString("zh-TW")} 件。`
+            : `套用天氣後，建議少訂 ${Math.abs(difference).toLocaleString("zh-TW")} 件。`);
+    text("guidance-demo-demand-math", `天氣調整後的需求：${input.sales} × ${(result.factorHundredths / 100).toFixed(2)} = ${input.sales * result.factorHundredths / 100}，小數進位後 ${result.expectedSales} 件。`);
+    text("guidance-demo-normal-math", `一般建議：${input.sales}（銷量）＋ ${input.safety}（安全庫存）－ ${input.current}（現貨）－ ${input.outstanding}（未到貨）→ ${result.normal} 件。`);
+    text("guidance-demo-weather-math", `套用天氣：${result.expectedSales}（調整後需求）＋ ${input.safety}－ ${input.current}－ ${input.outstanding} → ${result.weather} 件。`);
+}
+
+function initWeatherTrial() {
+    const reset = document.getElementById("guidance-demo-reset");
+    if (!reset)
+        return;
+    for (const key of Object.keys(WEATHER_TRIAL_DEFAULTS)) {
+        document.getElementById(`guidance-demo-${key}`).addEventListener("input", renderWeatherTrial);
+    }
+    reset.addEventListener("click", () => {
+        for (const [key, value] of Object.entries(WEATHER_TRIAL_DEFAULTS)) {
+            document.getElementById(`guidance-demo-${key}`).value = value;
+        }
+        renderWeatherTrial();
+    });
+    renderWeatherTrial();
+}
+
+// 所有常數與函式完成宣告後，才初始化說明視窗。
+if (document.readyState === "loading") {
+    document.addEventListener(
+        "DOMContentLoaded",
+        initHelpDialogs,
+        { once: true }
+    );
+}
+else {
+    initHelpDialogs();
 }

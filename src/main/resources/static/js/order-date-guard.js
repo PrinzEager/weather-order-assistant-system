@@ -69,8 +69,16 @@ function checkClock(showNotice = true) {
     observedCutoffSlot = slot;
     if (today === observedDay) {
         const panel = document.getElementById("recommendation-order-panel");
-        if (cutoffCrossed && panel && !panel.hidden && showNotice && isRelevantPage()) {
-            showOrderWarning("目前已越過中午 12:00 的訂貨截止時點，請關閉後重新開啟確認視窗，以取得最新的最早到貨日期。", `noon:${today}`);
+        if (cutoffCrossed && showNotice && isRelevantPage()) {
+            if (panel && !panel.hidden)
+                showOrderWarning("已越過中午 12:00，請重新開啟訂貨確認視窗，以取得最新的最早到貨日。", `noon:${today}`);
+            const singlePanel = document.getElementById("order-form-panel");
+            if (singlePanel && !singlePanel.hidden) {
+                const singleDate = document.getElementById("order-expected-delivery-date");
+                if (singleDate)
+                    singleDate.min = addDays(today, 2);
+                showOrderWarning("已越過中午 12:00，單張採購單最早需後天到貨；儲存前會再次向後端確認日期。", `noon-single:${today}`);
+            }
         }
         return false;
     }
@@ -89,10 +97,10 @@ function checkClock(showNotice = true) {
     }
     const dateField = document.getElementById("recommendation-delivery-date");
     if (dateField)
-        dateField.min = today; // 最終最早到貨日仍以後端政策為準。
+        dateField.min = addDays(today, slot === "before-noon" ? 1 : 2);
     const singleDate = document.getElementById("order-expected-delivery-date");
     if (singleDate)
-        singleDate.min = today;
+        singleDate.min = addDays(today, slot === "before-noon" ? 1 : 2);
 
     if (showNotice && isRelevantPage()) {
         showOrderWarning(`頁面已由 ${previous} 跨日至 ${today}。舊訂貨資料不能直接提交，請重新選擇日期並查詢訂貨建議。`, `day:${today}`);
@@ -145,8 +153,9 @@ function onSubmitCapture(event) {
             stop(event, "採購單編輯視窗已跨日，本次儲存已中止。請先關閉並重新開啟，重新確認訂貨及預計到貨日期。", `single:${today}`);
             return;
         }
-        if (date?.value && date.value < today) {
-            stop(event, "預計到貨日期不可早於台灣今天，請重新選擇。", `single-date:${date.value}:${today}`);
+        const minimum = addDays(today, currentSlot().slot === "before-noon" ? 1 : 2);
+        if (date?.value && date.value < minimum) {
+            stop(event, `預計到貨日期不可早於 ${minimum}（台灣時間中午 12:00 截單），請重新選擇。`, `single-date:${date.value}:${minimum}`);
         }
     }
 }

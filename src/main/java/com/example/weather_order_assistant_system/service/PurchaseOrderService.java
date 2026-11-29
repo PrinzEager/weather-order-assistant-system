@@ -2,6 +2,7 @@ package com.example.weather_order_assistant_system.service;
 
 import java.math.BigDecimal;
 import java.time.Clock;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -129,6 +130,10 @@ public class PurchaseOrderService {
     public PurchaseOrderResponse createOrder(
             PurchaseOrderRequest request
     ) {
+
+        // 單張採購單與天氣建議批次建單共用「中午 12:00 截單」政策。
+        // 日期可依原 API 契約留空；只要有填就必須符合最早到貨日。
+        validateExpectedDeliveryDate(request.getExpectedDeliveryDate());
 
         // -------------------------------------------------
         // 第一步：驗證供應商
@@ -775,6 +780,9 @@ public class PurchaseOrderService {
             );
         }
 
+        // 編輯舊草稿也要以「現在」的台灣時間重新確認到貨日期。
+        validateExpectedDeliveryDate(request.getExpectedDeliveryDate());
+
         // -------------------------------------------------
         // 第三步：驗證供應商
         // -------------------------------------------------
@@ -1282,4 +1290,21 @@ public class PurchaseOrderService {
 
         return response;
     }
+
+    /**
+     * 檢查預計到貨日期：11:59:59 前最早隔日，12:00:00 起最早後日。
+     * 使用既有批次建單的共同政策；在 Service 每次寫入前重新驗證。
+     * 保留單張採購單原本「可留空」的 API 契約。
+     */
+    private void validateExpectedDeliveryDate(LocalDate expectedDate) {
+        if (expectedDate == null)
+            return;
+        LocalDate earliestDate = PurchaseDeliveryDatePolicy.earliestDeliveryDate();
+        if (expectedDate.isBefore(earliestDate)) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "預計到貨日期不可早於 " + earliestDate + "（台灣時間 12:00 前最快隔日，12:00 起最快後天）");
+        }
+    }
+
 }
